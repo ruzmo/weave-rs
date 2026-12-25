@@ -4,7 +4,14 @@ Recover missing bookmarks from a backup without importing everything twice. Weav
 
 **[Download for Windows x64](https://github.com/ruzmo/weave-rs/releases/latest/download/Weave-RS-Windows-x64.zip)** · [Release notes](https://github.com/ruzmo/weave-rs/releases)
 
+[![Weave RS finds five missing bookmarks in a sample backup and lists them for review.](assets/preview-4k.png)](assets/preview-4k.png)
+
+<details>
+<summary>More screenshots</summary>
+
 <img src="preview.png" alt="Weave RS guided recovery" width="48%"> <img src="assets/results.png" alt="Review missing bookmarks" width="48%">
+
+</details>
 
 ## Get started
 
