@@ -55,3 +55,7 @@ Use stable Rust with a working platform linker. Run cargo test --locked and carg
 Prints URLs unique to each side and a shared count. This displays private URLs in the terminal. Folder moves are ignored. Inspired by the workflows in [bookmark-html-comparison](https://github.com/ha-noh/bookmark-html-comparison) and [pybookmark](https://github.com/Crumbs350/pybookmark). Independent implementation.
 
 
+
+## Desktop interface
+
+The desktop app uses [Catppuccin Mocha](https://github.com/catppuccin/egui), [Phosphor icons](https://phosphoricons.com/) and the [egui_extras table](https://docs.rs/egui_extras/0.31.1/egui_extras/struct.TableBuilder.html). Drag the dividers in the results header to resize columns. See notices for credits.

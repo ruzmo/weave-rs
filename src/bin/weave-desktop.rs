@@ -3,15 +3,17 @@ use eframe::egui::*;
 use std::{collections::HashSet, fs, io::Write};
 use weave_rs::{combine, parse, Link};
 
-const INK: Color32 = Color32::from_rgb(19, 20, 23);
-const SIDE: Color32 = Color32::from_rgb(26, 27, 31);
-const CARD: Color32 = Color32::from_rgb(33, 34, 39);
-const LINE: Color32 = Color32::from_rgb(52, 54, 61);
-const WHITE: Color32 = Color32::from_rgb(237, 238, 243);
-const DIM: Color32 = Color32::from_rgb(166, 169, 182);
-const LIME: Color32 = Color32::from_rgb(161, 232, 193);
-const LILAC: Color32 = Color32::from_rgb(186, 172, 255);
-const ACTIVE: Color32 = Color32::from_rgb(49, 45, 66);
+use catppuccin_egui::MOCHA;
+use egui_extras::{Column, TableBuilder};
+use egui_phosphor::regular as icons;
+const INK: Color32 = MOCHA.base;
+const SIDE: Color32 = MOCHA.mantle;
+const CARD: Color32 = MOCHA.surface0;
+const LINE: Color32 = MOCHA.surface1;
+const WHITE: Color32 = MOCHA.text;
+const DIM: Color32 = MOCHA.subtext0;
+const LIME: Color32 = MOCHA.green;
+const LILAC: Color32 = MOCHA.mauve;
 fn mark(ui: &mut Ui, n: usize, color: Color32) {
     let (r, _) = ui.allocate_exact_size(vec2(28., 30.), Sense::hover());
     let c = r.center();
@@ -181,6 +183,11 @@ impl Desk {
 }
 impl eframe::App for Desk {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        self.draw(ctx)
+    }
+}
+impl Desk {
+    fn draw(&mut self, ctx: &Context) {
         if self.shot > 0 {
             if self.shot == 3 {
                 ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()))
@@ -226,58 +233,23 @@ impl eframe::App for Desk {
                 ui.label(txt("   Workspace", 13., DIM));
                 ui.add_space(6.);
                 for (i, title) in ["Recover", "Merge", "Compare"].iter().enumerate() {
-                    let (rect, r) = ui.allocate_exact_size(vec2(158., 38.), Sense::click());
-                    let active = i == self.mode;
-                    let paint = ui.painter();
-                    paint.rect_filled(
-                        rect,
-                        7,
-                        if active {
-                            ACTIVE
-                        } else if r.hovered() {
-                            CARD
-                        } else {
-                            SIDE
-                        },
-                    );
-                    let col = if active { LILAC } else { WHITE };
-                    let c = rect.left_center() + vec2(21., 0.);
-                    let st = Stroke::new(1.6_f32, col);
-                    let line = |a: f32, b: f32, d: f32, e: f32| {
-                        paint.line_segment([c + vec2(a, b), c + vec2(d, e)], st);
-                    };
-                    match i {
-                        0 => {
-                            paint.circle_stroke(c, 7., st);
-                            line(0., -4., 0., 0.);
-                            line(0., 0., 3., 2.);
-                        }
-                        1 => {
-                            line(-6., 7., -6., 3.);
-                            line(-6., 3., 0., -1.);
-                            line(6., 7., 6., 3.);
-                            line(6., 3., 0., -1.);
-                            line(0., -1., 0., -7.);
-                            line(-3., -4., 0., -7.);
-                            line(3., -4., 0., -7.);
-                        }
-                        _ => {
-                            line(-7., -4., 7., -4.);
-                            line(4., -7., 7., -4.);
-                            line(4., -1., 7., -4.);
-                            line(-7., 4., 7., 4.);
-                            line(-4., 1., -7., 4.);
-                            line(-4., 7., -7., 4.);
-                        }
-                    }
-                    paint.text(
-                        rect.left_center() + vec2(41., 0.),
-                        Align2::LEFT_CENTER,
-                        *title,
-                        FontId::proportional(15.),
-                        col,
-                    );
-                    if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                    let icon = [icons::CLOCK, icons::ARROWS_MERGE, icons::ARROWS_LEFT_RIGHT][i];
+                    let active = self.mode == i;
+                    if ui
+                        .add_sized(
+                            [158., 39.],
+                            SelectableLabel::new(
+                                active,
+                                txt(
+                                    format!("  {icon}    {title}"),
+                                    16.,
+                                    if active { WHITE } else { DIM },
+                                ),
+                            ),
+                        )
+                        .on_hover_cursor(CursorIcon::PointingHand)
+                        .clicked()
+                    {
                         self.mode = i;
                         self.refresh()
                     }
@@ -291,7 +263,7 @@ impl eframe::App for Desk {
                     self.sample()
                 }
                 ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-                    ui.label(txt("   Weave RS  /  0.2.0", 12., DIM));
+                    ui.label(txt("   Weave RS  /  0.3.0", 12., DIM));
                     ui.add_space(6.);
                     ui.label(txt("   Offline mode", 14., LIME));
                     ui.add_space(10.);
@@ -429,7 +401,11 @@ impl eframe::App for Desk {
                             ui.set_min_width(ui.available_width());
                             let name = self.files[i].name.clone();
                             ui.label(txt(
-                                ["Current export", "Backup export"][i],
+                                format!(
+                                    "{}   {}",
+                                    icons::FILE_HTML,
+                                    ["Current export", "Backup export"][i]
+                                ),
                                 14.,
                                 if i == 0 { LILAC } else { LIME },
                             ));
@@ -524,7 +500,13 @@ impl eframe::App for Desk {
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_enabled_ui(!self.rows.is_empty(), |ui| {
-                            if btn(ui, "Export all HTML", 132., LILAC, INK) {
+                            if btn(
+                                ui,
+                                &format!("{}  Export all HTML", icons::EXPORT),
+                                132.,
+                                LILAC,
+                                INK,
+                            ) {
                                 self.save_file()
                             }
                         });
@@ -577,95 +559,87 @@ impl eframe::App for Desk {
                         ui.label(txt("Your original files stay untouched.", 14., DIM));
                     });
                 } else {
-                    ScrollArea::vertical().id_salt("bookmarks").show_rows(
-                        ui,
-                        58.,
-                        visible.len(),
-                        |ui, range| {
-                            for k in range {
-                                let i = visible[k];
+                    let table_area = ui.available_rect_before_wrap();
+                    TableBuilder::new(ui)
+                        .cell_layout(Layout::left_to_right(Align::Center))
+                        .striped(true)
+                        .resizable(true)
+                        .sense(Sense::click())
+                        .column(Column::initial(240.).at_least(120.).clip(true))
+                        .column(Column::remainder().at_least(95.).clip(true))
+                        .column(Column::initial(132.).at_least(82.).clip(true))
+                        .header(31., |mut header| {
+                            for title in [
+                                "Bookmark",
+                                "URL",
+                                if self.mode == 2 { "Source" } else { "Folder" },
+                            ] {
+                                header.col(|ui| {
+                                    ui.label(txt(title, 14., DIM).strong());
+                                });
+                            }
+                        })
+                        .body(|body| {
+                            body.rows(46., visible.len(), |mut row| {
+                                let i = visible[row.index()];
                                 let (label, l) = &self.rows[i];
-                                let (rect, r) = ui.allocate_exact_size(
-                                    vec2(ui.available_width(), 58.),
-                                    Sense::click(),
-                                );
-                                let paint = ui.painter_at(rect);
-                                if i == self.selected || r.hovered() {
-                                    paint.rect_filled(
-                                        rect,
-                                        8,
-                                        if i == self.selected { ACTIVE } else { CARD },
+                                row.set_selected(i == self.selected);
+                                row.col(|ui| {
+                                    ui.label(txt(
+                                        icons::BOOKMARK_SIMPLE,
+                                        19.,
+                                        [LILAC, LIME, MOCHA.peach, MOCHA.sky][i % 4],
+                                    ));
+                                    ui.add(
+                                        Label::new(txt(&l.title, 15., WHITE))
+                                            .truncate()
+                                            .sense(Sense::hover()),
                                     );
-                                }
-                                let c = rect.left_center() + vec2(27., 0.);
-                                let color = [
-                                    LILAC,
-                                    LIME,
-                                    Color32::from_rgb(255, 196, 138),
-                                    Color32::from_rgb(144, 197, 249),
-                                ][i % 4];
-                                paint.rect_filled(
-                                    Rect::from_center_size(c, vec2(31., 31.)),
-                                    8,
-                                    color.gamma_multiply(0.17),
-                                );
-                                paint.text(
-                                    c,
-                                    Align2::CENTER_CENTER,
-                                    l.title
-                                        .chars()
-                                        .next()
-                                        .unwrap_or('?')
-                                        .to_uppercase()
-                                        .to_string(),
-                                    FontId::proportional(16.),
-                                    color,
-                                );
-                                let mut clip = rect;
-                                clip.max.x -= 133.;
-                                let text = paint.with_clip_rect(clip.intersect(paint.clip_rect()));
-                                for (dy, content, size, col) in
-                                    [(-10., &l.title, 15., WHITE), (10., &l.href, 13., DIM)]
-                                {
-                                    text.text(
-                                        rect.left_center() + vec2(54., dy),
-                                        Align2::LEFT_CENTER,
-                                        content,
-                                        FontId::proportional(size),
-                                        col,
+                                });
+                                row.col(|ui| {
+                                    ui.add(
+                                        Label::new(txt(&l.href, 13., DIM))
+                                            .truncate()
+                                            .sense(Sense::hover()),
                                     );
-                                }
-                                let mut clip = rect;
-                                clip.min.x = rect.right() - 122.;
-                                paint
-                                    .with_clip_rect(clip.intersect(paint.clip_rect()))
-                                    .text(
-                                        rect.right_center() - vec2(14., 0.),
-                                        Align2::RIGHT_CENTER,
-                                        if label.is_empty() { "Root" } else { label },
-                                        FontId::proportional(13.),
-                                        DIM,
+                                });
+                                row.col(|ui| {
+                                    if self.mode != 2 {
+                                        ui.label(txt(icons::FOLDER, 16., MOCHA.yellow));
+                                    }
+                                    ui.add(
+                                        Label::new(txt(
+                                            if label.is_empty() { "Root" } else { label },
+                                            14.,
+                                            WHITE,
+                                        ))
+                                        .truncate()
+                                        .sense(Sense::hover()),
                                     );
-                                let r = r.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(
-                                    format!(
+                                });
+                                let r = row
+                                    .response()
+                                    .on_hover_cursor(CursorIcon::PointingHand)
+                                    .on_hover_text(format!(
                                         "{}\n{}\n{}\nRight-click to copy URL",
                                         l.title, l.href, label
-                                    ),
-                                );
-                                if r.clicked() {
+                                    ));
+                                let hit = ctx
+                                    .pointer_interact_pos()
+                                    .is_some_and(|p| r.rect.contains(p) && table_area.contains(p));
+                                if hit && ctx.input(|s| s.pointer.primary_clicked()) {
                                     self.selected = i;
                                     self.copied = false;
                                     ctx.request_repaint()
                                 }
-                                if r.secondary_clicked() {
+                                if hit && ctx.input(|s| s.pointer.secondary_clicked()) {
                                     ctx.copy_text(l.href.clone());
                                     self.selected = i;
                                     self.copied = true;
                                     ctx.request_repaint()
                                 }
-                            }
-                        },
-                    );
+                            });
+                        });
                 }
             });
     }
@@ -686,7 +660,14 @@ fn main() -> eframe::Result {
         "Weave RS",
         options,
         Box::new(move |cc| {
-            cc.egui_ctx.set_visuals(Visuals::dark());
+            let mut fonts = FontDefinitions::default();
+            egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
+            cc.egui_ctx.set_fonts(fonts);
+            catppuccin_egui::set_theme(&cc.egui_ctx, MOCHA);
+            cc.egui_ctx.style_mut(|style| {
+                style.visuals.selection.bg_fill = MOCHA.surface1;
+                style.visuals.selection.stroke.color = MOCHA.text;
+            });
             Ok(Box::new(app))
         }),
     )
@@ -719,5 +700,42 @@ mod tests {
     #[test]
     fn empty_export() {
         assert!(Source::new("Empty".into(), "<DL></DL>").is_err())
+    }
+    #[test]
+    fn click_table_and_switch_modes() {
+        let ctx = Context::default();
+        let mut app = Desk::default();
+        app.sample();
+        let frame = |events: Vec<Event>, desk: &mut Desk| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1180., 740.))),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| desk.draw(ctx));
+        };
+        for _ in 0..3 {
+            frame(vec![], &mut app)
+        }
+        for (x, y) in [(302., 470.), (78., 170.)] {
+            let pos = pos2(x, y);
+            frame(vec![Event::PointerMoved(pos)], &mut app);
+            for pressed in [true, false] {
+                frame(
+                    vec![Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    }],
+                    &mut app,
+                )
+            }
+            if x > 200. {
+                assert_eq!(app.selected, 1)
+            } else {
+                assert_eq!(app.mode, 1)
+            }
+        }
     }
 }

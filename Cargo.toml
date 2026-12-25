@@ -1,6 +1,6 @@
 [package]
 name = "weave-rs"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
 
@@ -10,4 +10,8 @@ url = "2"
 eframe = {version="0.31", default-features=false, features=["glow","default_fonts","x11"]}
 rfd = "0.15"
 image = {version="0.25", default-features=false, features=["png"]}
+
+catppuccin-egui = {version="5.7",default-features=false,features=["egui31"]}
+egui_extras = {version="0.31",default-features=false}
+egui-phosphor = "0.9"
 
