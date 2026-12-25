@@ -4,11 +4,16 @@ Recover missing bookmarks from a backup without importing everything twice. Weav
 
 **[Download for Windows x64](https://github.com/ruzmo/weave-rs/releases/latest/download/Weave-RS-Windows-x64.zip)** · [Release notes](https://github.com/ruzmo/weave-rs/releases)
 
-![Weave RS recovering five bookmarks from a sample backup](preview.png)
+<img src="preview.png" alt="Weave RS guided recovery" width="48%"> <img src="assets/results.png" alt="Review missing bookmarks" width="48%">
 
 ## Get started
 
-Extract the ZIP and open **weave-desktop.exe**. Choose **Try sample files** for a walkthrough with fictional data, or export bookmarks as HTML from your browser and select two files with Browse. Choosing a real file clears both samples.
+Extract the Windows ZIP and open **weave-desktop.exe**. To explore without private data, click **Try sample files**, then **Find missing links**.
+
+1. Export bookmarks as HTML from your browser's bookmark manager.
+2. Choose a mode. Click **Current file** to load the newest export, then **Backup file** for an older one. The arrows swap them. Loading a real file clears the sample pair.
+3. Click the blue button to review results. **Back to files** lets you change the inputs or mode.
+4. Use **Export all bookmarks** to save a new HTML file. Try importing it in a spare browser profile first. Keep the originals.
 
 | Mode | What you get |
 | --- | --- |
@@ -16,7 +21,9 @@ Extract the ZIP and open **weave-desktop.exe**. Choose **Try sample files** for 
 | Merge | Both files combined, keeping the first copy of each URL per folder |
 | Compare | Unique URLs grouped by which file contains them |
 
-Press **Ctrl+F** to filter the preview. Select a row to view its folder and URL in the details pane. The pane hides in narrow windows. Right-click any result to copy its URL at any width. **Export all HTML** saves the full result to a new file. Import that file through your browser's bookmarks manager. Keep your originals. The desktop app handles two files at a time and the CLI supports additional backups.
+Press **Ctrl+F** to search. Click a row to see the full URL and folder below the table. Right-click a result to copy its URL. Search only filters the preview. Exports include all results. The sliders button opens help and an optional save confirmation for this session.
+
+The desktop app handles two files at a time. The CLI supports additional backups.
 
 This is an unsigned portable Windows x64 build. It requires a working OpenGL graphics driver. Large files are processed in memory and may temporarily pause the interface.
 
@@ -58,4 +65,4 @@ Prints URLs unique to each side and a shared count. This displays private URLs i
 
 ## Desktop interface
 
-The desktop app uses [Catppuccin Mocha](https://github.com/catppuccin/egui), [Phosphor icons](https://phosphoricons.com/) and the [egui_extras table](https://docs.rs/egui_extras/0.31.1/egui_extras/struct.TableBuilder.html). Drag the dividers in the results header to resize columns. See notices for credits.
+The desktop app uses [Phosphor icons](https://phosphoricons.com/) and the [egui_extras table](https://docs.rs/egui_extras/0.31.1/egui_extras/struct.TableBuilder.html). Drag the dividers in the results header to resize columns. See notices for credits.
