@@ -2,22 +2,44 @@
 use eframe::egui::*;
 use std::{collections::HashSet, fs, io::Write};
 use weave_rs::{combine, parse, Link};
-const INK: Color32 = Color32::from_rgb(23, 42, 47);
-const GREEN: Color32 = Color32::from_rgb(10, 112, 88);
-const MINT: Color32 = Color32::from_rgb(162, 239, 193);
-const DIM: Color32 = Color32::from_rgb(88, 109, 114);
-const PALE: Color32 = Color32::from_rgb(241, 245, 243);
-const WHITE: Color32 = Color32::WHITE;
+
+const INK: Color32 = Color32::from_rgb(19, 20, 23);
+const SIDE: Color32 = Color32::from_rgb(26, 27, 31);
+const CARD: Color32 = Color32::from_rgb(33, 34, 39);
+const LINE: Color32 = Color32::from_rgb(52, 54, 61);
+const WHITE: Color32 = Color32::from_rgb(237, 238, 243);
+const DIM: Color32 = Color32::from_rgb(166, 169, 182);
+const LIME: Color32 = Color32::from_rgb(161, 232, 193);
+const LILAC: Color32 = Color32::from_rgb(186, 172, 255);
+const ACTIVE: Color32 = Color32::from_rgb(49, 45, 66);
+fn mark(ui: &mut Ui, n: usize, color: Color32) {
+    let (r, _) = ui.allocate_exact_size(vec2(28., 30.), Sense::hover());
+    let c = r.center();
+    for i in 0..3 {
+        let offset = vec2((i as f32 - 1.) * 6., if i == 1 { -3. } else { 2. });
+        ui.painter().line_segment(
+            [c + offset + vec2(-2., 6.), c + offset + vec2(2., -6.)],
+            Stroke::new(n as f32, color),
+        );
+    }
+}
+fn card() -> Frame {
+    Frame::NONE
+        .fill(CARD)
+        .corner_radius(10)
+        .inner_margin(15)
+        .stroke(Stroke::new(1.0_f32, LINE))
+}
 fn txt(s: impl Into<String>, n: f32, c: Color32) -> RichText {
     RichText::new(s).size(n).color(c)
 }
 fn btn(ui: &mut Ui, s: &str, w: f32, bg: Color32, fg: Color32) -> bool {
     ui.add_sized(
-        [w, 38.],
-        Button::new(txt(s, 15., fg))
+        [w, 33.],
+        Button::new(txt(s, 14., fg))
             .fill(bg)
             .stroke(Stroke::NONE)
-            .corner_radius(9),
+            .corner_radius(7),
     )
     .on_hover_cursor(CursorIcon::PointingHand)
     .clicked()
@@ -46,6 +68,8 @@ struct Desk {
     query: String,
     demo: bool,
     shot: u8,
+    selected: usize,
+    copied: bool,
 }
 impl Desk {
     fn sample(&mut self) {
@@ -90,6 +114,8 @@ impl Desk {
     }
     fn refresh(&mut self) {
         self.query.clear();
+        self.selected = 0;
+        self.copied = false;
         self.rows.clear();
         self.message.clear();
         if !self.ready() {
@@ -183,323 +209,464 @@ impl eframe::App for Desk {
                 }
             });
         }
-        SidePanel::left("navigation")
-            .exact_width(198.)
+
+        let wide = ctx.screen_rect().width() >= 1040.;
+        let search = ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::F));
+        SidePanel::left("nav")
+            .exact_width(186.)
             .resizable(false)
-            .frame(Frame::NONE.fill(INK).inner_margin(20))
+            .frame(Frame::NONE.fill(SIDE).inner_margin(14))
             .show(ctx, |ui| {
-                ui.add_space(12.);
+                ui.add_space(5.);
                 ui.horizontal(|ui| {
-                    let (r, _) = ui.allocate_exact_size(vec2(35., 34.), Sense::hover());
-                    for i in 0..3 {
-                        let p = r.min + vec2(i as f32 * 10., if i == 1 { 0. } else { 6. });
-                        ui.painter()
-                            .rect_filled(Rect::from_min_size(p, vec2(7., 25.)), 4, MINT);
-                    }
-                    ui.label(txt("Weave RS", 23., WHITE).strong());
+                    mark(ui, 4, LILAC);
+                    ui.label(txt("Weave RS", 20., WHITE).strong());
                 });
-                ui.add_space(46.);
-                ui.label(txt("WORKSPACE", 12., MINT));
-                ui.add_space(10.);
-                for (i, t) in ["Recover", "Merge", "Compare"].iter().enumerate() {
+                ui.add_space(30.);
+                ui.label(txt("   Workspace", 13., DIM));
+                ui.add_space(6.);
+                for (i, title) in ["Recover", "Merge", "Compare"].iter().enumerate() {
+                    let (rect, r) = ui.allocate_exact_size(vec2(158., 38.), Sense::click());
                     let active = i == self.mode;
-                    if btn(
-                        ui,
-                        t,
-                        158.,
+                    let paint = ui.painter();
+                    paint.rect_filled(
+                        rect,
+                        7,
                         if active {
-                            MINT
+                            ACTIVE
+                        } else if r.hovered() {
+                            CARD
                         } else {
-                            Color32::from_rgb(37, 60, 65)
+                            SIDE
                         },
-                        if active { INK } else { WHITE },
-                    ) {
+                    );
+                    let col = if active { LILAC } else { WHITE };
+                    let c = rect.left_center() + vec2(21., 0.);
+                    let st = Stroke::new(1.6_f32, col);
+                    let line = |a: f32, b: f32, d: f32, e: f32| {
+                        paint.line_segment([c + vec2(a, b), c + vec2(d, e)], st);
+                    };
+                    match i {
+                        0 => {
+                            paint.circle_stroke(c, 7., st);
+                            line(0., -4., 0., 0.);
+                            line(0., 0., 3., 2.);
+                        }
+                        1 => {
+                            line(-6., 7., -6., 3.);
+                            line(-6., 3., 0., -1.);
+                            line(6., 7., 6., 3.);
+                            line(6., 3., 0., -1.);
+                            line(0., -1., 0., -7.);
+                            line(-3., -4., 0., -7.);
+                            line(3., -4., 0., -7.);
+                        }
+                        _ => {
+                            line(-7., -4., 7., -4.);
+                            line(4., -7., 7., -4.);
+                            line(4., -1., 7., -4.);
+                            line(-7., 4., 7., 4.);
+                            line(-4., 1., -7., 4.);
+                            line(-4., 7., -7., 4.);
+                        }
+                    }
+                    paint.text(
+                        rect.left_center() + vec2(41., 0.),
+                        Align2::LEFT_CENTER,
+                        *title,
+                        FontId::proportional(15.),
+                        col,
+                    );
+                    if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                         self.mode = i;
                         self.refresh()
                     }
-                    ui.add_space(5.);
+                }
+                ui.add_space(18.);
+                ui.separator();
+                ui.add_space(14.);
+                ui.label(txt("   Quick start", 13., DIM));
+                ui.add_space(6.);
+                if btn(ui, "Try sample files", 158., CARD, WHITE) {
+                    self.sample()
                 }
                 ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-                    ui.label(txt("v0.1.0   /   Windows", 12., Color32::LIGHT_GRAY));
-                    ui.add_space(8.);
-                    ui.label(txt("Local files only", 15., MINT));
-                    ui.add_space(14.);
-                    if btn(
-                        ui,
-                        "Try sample files",
-                        158.,
-                        Color32::from_rgb(37, 60, 65),
-                        WHITE,
-                    ) {
-                        self.sample()
-                    }
+                    ui.label(txt("   Weave RS  /  0.2.0", 12., DIM));
+                    ui.add_space(6.);
+                    ui.label(txt("   Offline mode", 14., LIME));
+                    ui.add_space(10.);
+                    ui.separator();
                 });
             });
+        let q = self.query.to_lowercase();
+        let visible: Vec<_> = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, (label, l))| {
+                (q.is_empty()
+                    || [label, &l.title, &l.href]
+                        .iter()
+                        .any(|v| v.to_lowercase().contains(&q)))
+                .then_some(i)
+            })
+            .collect();
+        if !visible.contains(&self.selected) {
+            self.selected = visible.first().copied().unwrap_or(0);
+            self.copied = false;
+        }
+        if wide && self.ready() {
+            SidePanel::right("details")
+                .exact_width(245.)
+                .resizable(false)
+                .frame(Frame::NONE.fill(SIDE).inner_margin(20))
+                .show(ctx, |ui| {
+                    ui.add_space(9.);
+                    ui.label(txt("Bookmark details", 16., WHITE).strong());
+                    ui.add_space(19.);
+                    ui.separator();
+                    ui.add_space(18.);
+                    if visible.is_empty() {
+                        ui.label(txt("No bookmark selected", 14., DIM));
+                        return;
+                    }
+                    let (label, l) = &self.rows[self.selected];
+                    ScrollArea::vertical().id_salt("inspector").show(ui, |ui| {
+                        ui.label(txt(&l.title, 19., WHITE).strong());
+                        ui.add_space(19.);
+                        for (heading, value) in
+                            [("Folder", l.path.join(" / ")), ("URL", l.href.clone())]
+                        {
+                            ui.label(txt(heading, 13., DIM));
+                            ui.add_space(4.);
+                            ui.add(
+                                Label::new(txt(
+                                    if value.is_empty() {
+                                        "Root".into()
+                                    } else {
+                                        value
+                                    },
+                                    14.,
+                                    WHITE,
+                                ))
+                                .wrap(),
+                            );
+                            ui.add_space(18.);
+                        }
+                        if btn(
+                            ui,
+                            if self.copied { "Copied!" } else { "Copy URL" },
+                            ui.available_width(),
+                            LINE,
+                            WHITE,
+                        ) {
+                            ctx.copy_text(l.href.clone());
+                            self.copied = true
+                        }
+                        ui.add_space(18.);
+                        ui.separator();
+                        ui.add_space(14.);
+                        ui.label(txt("Result", 13., DIM));
+                        ui.add_space(4.);
+                        ui.label(txt(
+                            match self.mode {
+                                0 => "Missing from current export",
+                                1 => "Included in merge",
+                                _ => label,
+                            },
+                            14.,
+                            LIME,
+                        ));
+                    });
+                });
+        }
         CentralPanel::default()
-            .frame(Frame::NONE.fill(PALE).inner_margin(28))
+            .frame(Frame::NONE.fill(INK).inner_margin(24))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(
-                        txt(
-                            ["Recover bookmarks", "Merge bookmarks", "Compare exports"][self.mode],
-                            30.,
-                            INK,
-                        )
-                        .strong(),
-                    );
+                    ui.label(txt("Bookmarks   /", 14., DIM));
+                    ui.label(txt(["Recover", "Merge", "Compare"][self.mode], 14., WHITE));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if btn(ui, "Reset", 82., WHITE, DIM) {
+                        if btn(ui, "Reset", 68., CARD, WHITE) {
                             let mode = self.mode;
                             *self = Self {
                                 mode,
                                 ..Default::default()
-                            }
+                            };
+                            ctx.request_repaint()
+                        }
+                        if self.demo {
+                            ui.label(txt("Sample data", 13., LIME));
                         }
                     });
                 });
+                ui.add_space(13.);
+                ui.label(
+                    txt(
+                        [
+                            "Recover missing links",
+                            "Merge bookmarks",
+                            "Compare exports",
+                        ][self.mode],
+                        26.,
+                        WHITE,
+                    )
+                    .strong(),
+                );
                 ui.label(txt(
                     [
-                        "Find links missing from your current bookmarks, even if folders changed.",
-                        "Combine two exports and remove repeated URLs within each folder.",
-                        "See which URLs appear in only one of your exports.",
+                        "Keep only backup links missing from your current export.",
+                        "Combine both exports and remove duplicate links within each folder.",
+                        "Find URLs unique to either file, ignoring folder changes.",
                     ][self.mode],
-                    15.,
+                    14.,
                     DIM,
                 ));
-                ui.add_space(18.);
+                ui.add_space(16.);
                 ui.columns(2, |cols| {
                     for (i, u) in cols.iter_mut().enumerate() {
-                        Frame::NONE
-                            .fill(WHITE)
-                            .corner_radius(14)
-                            .inner_margin(16)
-                            .show(u, |ui| {
-                                let name = self.files[i].name.clone();
-                                let w = ui.available_width();
-                                ui.set_min_width(w);
-                                ui.label(
-                                    txt(
-                                        ["01    CURRENT EXPORT", "02    BACKUP EXPORT"][i],
-                                        12.,
-                                        GREEN,
-                                    )
-                                    .strong(),
-                                );
-                                ui.add_space(5.);
-                                ui.add(
-                                    Label::new(txt(
-                                        if name.is_empty() {
-                                            "Choose bookmark HTML"
-                                        } else {
-                                            &name
-                                        },
-                                        18.,
-                                        INK,
-                                    ))
-                                    .truncate(),
-                                )
-                                .on_hover_text(&name);
-                                ui.add_space(8.);
-                                ui.horizontal(|ui| {
-                                    if btn(
-                                        ui,
-                                        if name.is_empty() {
-                                            "Browse..."
-                                        } else {
-                                            "Replace"
-                                        },
-                                        95.,
-                                        PALE,
-                                        GREEN,
-                                    ) {
-                                        if let Some(p) = rfd::FileDialog::new()
-                                            .add_filter("Bookmark HTML", &["html", "htm"])
-                                            .pick_file()
-                                        {
-                                            let data = fs::read_to_string(&p)
-                                                .map_err(|e| e.to_string())
-                                                .and_then(|v| {
-                                                    Source::new(
-                                                        p.file_name()
-                                                            .unwrap_or_default()
-                                                            .to_string_lossy()
-                                                            .into_owned(),
-                                                        &v,
-                                                    )
-                                                });
-                                            match data {
-                                                Ok(f) => {
-                                                    if self.demo {
-                                                        self.files = Default::default();
-                                                        self.demo = false
-                                                    }
-                                                    self.files[i] = f;
-                                                    self.refresh()
+                        card().show(u, |ui| {
+                            ui.set_min_width(ui.available_width());
+                            let name = self.files[i].name.clone();
+                            ui.label(txt(
+                                ["Current export", "Backup export"][i],
+                                14.,
+                                if i == 0 { LILAC } else { LIME },
+                            ));
+                            ui.add_space(5.);
+                            ui.add(
+                                Label::new(txt(
+                                    if name.is_empty() {
+                                        "Bookmark HTML"
+                                    } else {
+                                        &name
+                                    },
+                                    17.,
+                                    WHITE,
+                                ))
+                                .truncate(),
+                            )
+                            .on_hover_text(&name);
+                            ui.add_space(8.);
+                            ui.horizontal(|ui| {
+                                if btn(
+                                    ui,
+                                    if name.is_empty() {
+                                        "Browse..."
+                                    } else {
+                                        "Replace"
+                                    },
+                                    90.,
+                                    LINE,
+                                    WHITE,
+                                ) {
+                                    if let Some(p) = rfd::FileDialog::new()
+                                        .add_filter("Bookmark HTML", &["html", "htm"])
+                                        .pick_file()
+                                    {
+                                        let data = fs::read_to_string(&p)
+                                            .map_err(|e| e.to_string())
+                                            .and_then(|v| {
+                                                Source::new(
+                                                    p.file_name()
+                                                        .unwrap_or_default()
+                                                        .to_string_lossy()
+                                                        .into_owned(),
+                                                    &v,
+                                                )
+                                            });
+                                        match data {
+                                            Ok(f) => {
+                                                if self.demo {
+                                                    self.files = Default::default();
+                                                    self.demo = false
                                                 }
-                                                Err(e) => {
-                                                    self.files[i] = Source::default();
-                                                    self.refresh();
-                                                    self.message = e
-                                                }
+                                                self.files[i] = f;
+                                                self.refresh()
+                                            }
+                                            Err(e) => {
+                                                self.files[i] = Source::default();
+                                                self.refresh();
+                                                self.message = e
                                             }
                                         }
                                     }
-                                    if self.files[i].links.len() > 0 {
-                                        ui.label(txt(
-                                            format!("{} links", self.files[i].links.len()),
-                                            14.,
-                                            DIM,
-                                        ));
-                                    }
-                                });
+                                }
+
+                                if !name.is_empty() {
+                                    ui.label(txt(
+                                        format!("{} links", self.files[i].links.len()),
+                                        13.,
+                                        DIM,
+                                    ));
+                                }
                             });
+                        });
                     }
                 });
-                ui.add_space(16.);
+                if visible.iter().any(|&i| i >= self.rows.len()) {
+                    ctx.request_repaint();
+                    return;
+                }
+                ui.add_space(18.);
                 ui.horizontal(|ui| {
                     ui.label(
                         txt(
                             format!(
-                                "{}  {}",
+                                "{} {}",
                                 self.rows.len(),
                                 ["to recover", "to keep", "differences"][self.mode]
                             ),
-                            21.,
-                            GREEN,
+                            18.,
+                            WHITE,
                         )
                         .strong(),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_enabled_ui(!self.rows.is_empty(), |ui| {
-                            if btn(ui, "Export all HTML", 144., GREEN, WHITE) {
+                            if btn(ui, "Export all HTML", 132., LILAC, INK) {
                                 self.save_file()
                             }
                         });
-                        ui.add_sized(
-                            [176., 32.],
-                            TextEdit::singleline(&mut self.query).hint_text("Search results"),
+                        let response = ui.add_sized(
+                            [167., 30.],
+                            TextEdit::singleline(&mut self.query)
+                                .hint_text(txt("Search     Ctrl+F", 13., DIM))
+                                .margin(Margin::symmetric(9, 7)),
                         );
-                    });
-                });
-                ui.add_space(6.);
-                let skipped = self.files.iter().map(|s| s.skip).sum::<usize>();
-                ui.add(
-                    Label::new(txt(
-                        format!(
-                            "{}{}{}",
-                            if self.demo { "Sample data   /   " } else { "" },
-                            self.message,
-                            if skipped > 0 {
-                                format!("   /   {skipped} unsupported")
-                            } else {
-                                String::new()
-                            }
-                        ),
-                        14.,
-                        DIM,
-                    ))
-                    .truncate(),
-                )
-                .on_hover_text(&self.message);
-                ui.add_space(10.);
-                Frame::NONE
-                    .fill(WHITE)
-                    .inner_margin(16)
-                    .corner_radius(14)
-                    .show(ui, |ui| {
-                        ui.set_min_size(ui.available_size());
-                        let q = self.query.to_lowercase();
-                        let results: Vec<_> = self
-                            .rows
-                            .iter()
-                            .filter(|(label, l)| {
-                                q.is_empty()
-                                    || [label, &l.title, &l.href]
-                                        .iter()
-                                        .any(|v| v.to_lowercase().contains(&q))
-                            })
-                            .collect();
-                        if results.is_empty() {
-                            ui.vertical_centered(|ui| {
-                                ui.add_space((ui.available_height() * 0.5 - 66.).max(0.));
-                                let (rect, _) =
-                                    ui.allocate_exact_size(vec2(84., 68.), Sense::hover());
-                                for (i, c) in [MINT, GREEN].into_iter().enumerate() {
-                                    let p = rect.min + vec2(9. + i as f32 * 25., i as f32 * 10.);
-                                    ui.painter().rect_filled(
-                                        Rect::from_min_size(p, vec2(37., 50.)),
-                                        7,
-                                        c,
-                                    );
-                                    for y in [12., 21.] {
-                                        ui.painter().rect_filled(
-                                            Rect::from_min_size(p + vec2(8., y), vec2(21., 3.)),
-                                            2,
-                                            WHITE,
-                                        );
-                                    }
-                                }
-                                ui.label(
-                                    txt(
-                                        if !self.ready() {
-                                            "Choose two exports to start"
-                                        } else if !q.is_empty() {
-                                            "No search results"
-                                        } else {
-                                            "No differences found"
-                                        },
-                                        20.,
-                                        INK,
-                                    )
-                                    .strong(),
-                                );
-                                ui.label(txt("Your original files stay untouched.", 15., DIM));
-                            });
-                        } else {
-                            ScrollArea::vertical().show_rows(
-                                ui,
-                                52.,
-                                results.len(),
-                                |ui, range| {
-                                    for i in range {
-                                        let (label, l) = results[i];
-                                        ui.horizontal(|ui| {
-                                            let w = ui.available_width();
-                                            ui.allocate_ui_with_layout(
-                                                vec2(w - 168., 52.),
-                                                Layout::top_down(Align::Min),
-                                                |ui| {
-                                                    ui.set_min_size(vec2(w - 168., 52.));
-                                                    ui.add_space(6.);
-                                                    ui.add(
-                                                        Label::new(
-                                                            txt(&l.title, 16., INK).strong(),
-                                                        )
-                                                        .truncate(),
-                                                    )
-                                                    .on_hover_text(&l.title);
-                                                    ui.add(
-                                                        Label::new(txt(&l.href, 13., DIM))
-                                                            .truncate(),
-                                                    )
-                                                    .on_hover_text(&l.href);
-                                                },
-                                            );
-                                            ui.add(
-                                                Label::new(txt(
-                                                    if label.is_empty() { "Root" } else { label },
-                                                    14.,
-                                                    GREEN,
-                                                ))
-                                                .truncate(),
-                                            )
-                                            .on_hover_text(label);
-                                        });
-                                    }
-                                },
-                            );
+                        if search {
+                            response.request_focus()
+                        }
+                        if response.changed() {
+                            ctx.request_repaint()
                         }
                     });
+                });
+                let skipped = self.files.iter().map(|s| s.skip).sum::<usize>();
+                ui.add_space(4.);
+                let status = format!(
+                    "{}{}",
+                    self.message,
+                    if skipped > 0 {
+                        format!("   /   {skipped} unsupported")
+                    } else {
+                        String::new()
+                    }
+                );
+                ui.add(Label::new(txt(&status, 13., DIM)).truncate())
+                    .on_hover_text(status);
+                ui.add_space(9.);
+                ui.separator();
+                ui.add_space(6.);
+                if visible.is_empty() {
+                    ui.vertical_centered(|ui| {
+                        ui.add_space((ui.available_height() * 0.5 - 58.).max(0.));
+                        mark(ui, 5, LILAC);
+                        ui.add_space(10.);
+                        ui.label(txt(
+                            if !self.ready() {
+                                "Choose two bookmark exports"
+                            } else if !q.is_empty() {
+                                "No matching bookmarks"
+                            } else {
+                                "No differences found"
+                            },
+                            19.,
+                            WHITE,
+                        ));
+                        ui.label(txt("Your original files stay untouched.", 14., DIM));
+                    });
+                } else {
+                    ScrollArea::vertical().id_salt("bookmarks").show_rows(
+                        ui,
+                        58.,
+                        visible.len(),
+                        |ui, range| {
+                            for k in range {
+                                let i = visible[k];
+                                let (label, l) = &self.rows[i];
+                                let (rect, r) = ui.allocate_exact_size(
+                                    vec2(ui.available_width(), 58.),
+                                    Sense::click(),
+                                );
+                                let paint = ui.painter_at(rect);
+                                if i == self.selected || r.hovered() {
+                                    paint.rect_filled(
+                                        rect,
+                                        8,
+                                        if i == self.selected { ACTIVE } else { CARD },
+                                    );
+                                }
+                                let c = rect.left_center() + vec2(27., 0.);
+                                let color = [
+                                    LILAC,
+                                    LIME,
+                                    Color32::from_rgb(255, 196, 138),
+                                    Color32::from_rgb(144, 197, 249),
+                                ][i % 4];
+                                paint.rect_filled(
+                                    Rect::from_center_size(c, vec2(31., 31.)),
+                                    8,
+                                    color.gamma_multiply(0.17),
+                                );
+                                paint.text(
+                                    c,
+                                    Align2::CENTER_CENTER,
+                                    l.title
+                                        .chars()
+                                        .next()
+                                        .unwrap_or('?')
+                                        .to_uppercase()
+                                        .to_string(),
+                                    FontId::proportional(16.),
+                                    color,
+                                );
+                                let mut clip = rect;
+                                clip.max.x -= 133.;
+                                let text = paint.with_clip_rect(clip.intersect(paint.clip_rect()));
+                                for (dy, content, size, col) in
+                                    [(-10., &l.title, 15., WHITE), (10., &l.href, 13., DIM)]
+                                {
+                                    text.text(
+                                        rect.left_center() + vec2(54., dy),
+                                        Align2::LEFT_CENTER,
+                                        content,
+                                        FontId::proportional(size),
+                                        col,
+                                    );
+                                }
+                                let mut clip = rect;
+                                clip.min.x = rect.right() - 122.;
+                                paint
+                                    .with_clip_rect(clip.intersect(paint.clip_rect()))
+                                    .text(
+                                        rect.right_center() - vec2(14., 0.),
+                                        Align2::RIGHT_CENTER,
+                                        if label.is_empty() { "Root" } else { label },
+                                        FontId::proportional(13.),
+                                        DIM,
+                                    );
+                                let r = r.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(
+                                    format!(
+                                        "{}\n{}\n{}\nRight-click to copy URL",
+                                        l.title, l.href, label
+                                    ),
+                                );
+                                if r.clicked() {
+                                    self.selected = i;
+                                    self.copied = false;
+                                    ctx.request_repaint()
+                                }
+                                if r.secondary_clicked() {
+                                    ctx.copy_text(l.href.clone());
+                                    self.selected = i;
+                                    self.copied = true;
+                                    ctx.request_repaint()
+                                }
+                            }
+                        },
+                    );
+                }
             });
     }
 }
@@ -511,7 +678,7 @@ fn main() -> eframe::Result {
     }
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
-            .with_inner_size([1020., 710.])
+            .with_inner_size([1180., 740.])
             .with_min_inner_size([850., 580.]),
         ..Default::default()
     };
@@ -519,7 +686,7 @@ fn main() -> eframe::Result {
         "Weave RS",
         options,
         Box::new(move |cc| {
-            cc.egui_ctx.set_visuals(Visuals::light());
+            cc.egui_ctx.set_visuals(Visuals::dark());
             Ok(Box::new(app))
         }),
     )

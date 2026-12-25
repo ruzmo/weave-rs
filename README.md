@@ -16,7 +16,7 @@ Extract the ZIP and open **weave-desktop.exe**. Choose **Try sample files** for 
 | Merge | Both files combined, keeping the first copy of each URL per folder |
 | Compare | Unique URLs grouped by which file contains them |
 
-Search filters the preview. **Export all HTML** saves the full result to a new file. Import that file through your browser's bookmarks manager. Keep your originals. The desktop app handles two files at a time and the CLI supports additional backups.
+Press **Ctrl+F** to filter the preview. Select a row to view its folder and URL in the details pane. The pane hides in narrow windows. Right-click any result to copy its URL at any width. **Export all HTML** saves the full result to a new file. Import that file through your browser's bookmarks manager. Keep your originals. The desktop app handles two files at a time and the CLI supports additional backups.
 
 This is an unsigned portable Windows x64 build. It requires a working OpenGL graphics driver. Large files are processed in memory and may temporarily pause the interface.
 
@@ -53,4 +53,5 @@ Use stable Rust with a working platform linker. Run cargo test --locked and carg
     .\weave-rs.exe compare examples/current.html examples/backup.html
 
 Prints URLs unique to each side and a shared count. This displays private URLs in the terminal. Folder moves are ignored. Inspired by the workflows in [bookmark-html-comparison](https://github.com/ha-noh/bookmark-html-comparison) and [pybookmark](https://github.com/Crumbs350/pybookmark). Independent implementation.
+
 
