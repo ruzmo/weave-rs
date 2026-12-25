@@ -1,0 +1,12 @@
+[package]
+name = "weave-rs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+scraper = { version = "0.24", default-features = false }
+url = "2"
+eframe = {version="0.31", default-features=false, features=["glow","default_fonts","x11"]}
+rfd = "0.15"
+image = {version="0.25", default-features=false, features=["png"]}
